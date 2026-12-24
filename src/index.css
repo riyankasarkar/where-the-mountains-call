@@ -1,0 +1,341 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --color-forest: #172b1e;
+    --color-mist: #9fb2be;
+    --color-sun: #f2cfa0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #0e1513;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
+    font-family: var(--font-sans);
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* Safe-area aware documentary overlay padding (iOS notch / home bar) */
+.overlay-safe-top {
+  padding-top: max(1.25rem, calc(env(safe-area-inset-top) + 0.75rem));
+  padding-left: max(1.25rem, calc(env(safe-area-inset-left) + 0.75rem));
+  padding-right: max(1.25rem, calc(env(safe-area-inset-right) + 0.75rem));
+}
+
+.overlay-safe-bottom {
+  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  padding-left: max(1.25rem, calc(env(safe-area-inset-left) + 0.75rem));
+  padding-right: max(1.25rem, calc(env(safe-area-inset-right) + 0.75rem));
+}
+
+@media (min-width: 640px) {
+  .overlay-safe-top {
+    padding-top: max(2rem, calc(env(safe-area-inset-top) + 1rem));
+    padding-left: max(2.5rem, calc(env(safe-area-inset-left) + 1.25rem));
+    padding-right: max(2.5rem, calc(env(safe-area-inset-right) + 1.25rem));
+  }
+  .overlay-safe-bottom {
+    padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 1rem));
+    padding-left: max(2.5rem, calc(env(safe-area-inset-left) + 1.25rem));
+    padding-right: max(2.5rem, calc(env(safe-area-inset-right) + 1.25rem));
+  }
+}
+
+/* Full-screen pinned 3D canvas backdrop */
+.canvas-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  margin: 0;
+  padding: 0;
+  z-index: 0;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.canvas-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Subtle dark scrollbar matching the documentary mood */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0e1513;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(242, 207, 160, 0.3);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 207, 160, 0.56);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.film-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 3px 3px;
+  opacity: 0.35;
+}
+
+.cinematic-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 52%,
+    rgba(9, 14, 13, 0.28) 78%,
+    rgba(6, 10, 9, 0.62) 100%
+  );
+}
+
+/* Accessible keyboard focus indicators without affecting pointer aesthetics */
+button:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 1.5px solid rgba(228, 190, 106, 0.88);
+  outline-offset: 2px;
+}
+
+/* --- Scoped Custom RS Monogram Loader (rs-loader-*) --- */
+.rs-loader-backdrop {
+  background: linear-gradient(180deg, #050b0f 0%, #091318 52%, #0d1a1f 100%);
+}
+
+.rs-loader-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 42% at 50% 48%,
+    rgba(14, 165, 233, 0.14) 0%,
+    rgba(37, 99, 235, 0.06) 44%,
+    transparent 74%
+  );
+}
+
+.rs-loader-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.rs-loader-svg {
+  width: clamp(132px, 34vw, 176px);
+  height: clamp(132px, 34vw, 176px);
+  display: block;
+  overflow: visible;
+}
+
+.rs-loader-ring-group {
+  transform-origin: 90px 90px;
+  animation: rs-loader-spin 2.4s linear infinite;
+}
+
+.rs-loader-ring-stroke {
+  stroke-dasharray: 28 72;
+  stroke-dashoffset: 0;
+  animation: rs-loader-ring-dash 2.1s ease-in-out infinite;
+}
+
+.rs-loader-arc-group {
+  transform-origin: 90px 90px;
+  animation: rs-loader-spin-rev 4.8s linear infinite;
+}
+
+.rs-loader-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.rs-loader-stroke-r {
+  animation: rs-loader-draw-r 2.6s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.rs-loader-stroke-r-leg {
+  animation: rs-loader-draw-r-leg 2.6s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.rs-loader-stroke-s {
+  animation: rs-loader-draw-s 2.6s cubic-bezier(0.45, 0.05, 0.25, 1) infinite;
+}
+
+.rs-loader-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: clamp(148px, 40vw, 192px);
+}
+
+.rs-loader-bar {
+  width: 100%;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgba(148, 197, 224, 0.16);
+  overflow: hidden;
+}
+
+.rs-loader-bar-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 0.35s ease-out;
+  background: linear-gradient(90deg, #2563eb 0%, #38bdf8 55%, #7dd3fc 100%);
+}
+
+.rs-loader-percent {
+  font-size: 0.625rem;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+  color: rgba(214, 232, 244, 0.72);
+}
+
+@keyframes rs-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rs-loader-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes rs-loader-ring-dash {
+  0% {
+    stroke-dasharray: 12 88;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 56 44;
+    stroke-dashoffset: -18;
+  }
+  100% {
+    stroke-dasharray: 12 88;
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes rs-loader-draw-r {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.45;
+  }
+  32%,
+  68% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  92%,
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.45;
+  }
+}
+
+@keyframes rs-loader-draw-r-leg {
+  0%,
+  16% {
+    stroke-dashoffset: 100;
+    opacity: 0.35;
+  }
+  42%,
+  72% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.35;
+  }
+}
+
+@keyframes rs-loader-draw-s {
+  0%,
+  12% {
+    stroke-dashoffset: 100;
+    opacity: 0.45;
+  }
+  46%,
+  74% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  96%,
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-loader-ring-group,
+  .rs-loader-arc-group,
+  .rs-loader-ring-stroke,
+  .rs-loader-stroke-r,
+  .rs-loader-stroke-r-leg,
+  .rs-loader-stroke-s {
+    animation: none !important;
+  }
+  .rs-loader-ring-stroke {
+    stroke-dasharray: 76 24;
+    stroke-dashoffset: 0;
+  }
+  .rs-loader-stroke {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.rs-loader-reduced .rs-loader-ring-group,
+.rs-loader-reduced .rs-loader-arc-group,
+.rs-loader-reduced .rs-loader-ring-stroke,
+.rs-loader-reduced .rs-loader-stroke-r,
+.rs-loader-reduced .rs-loader-stroke-r-leg,
+.rs-loader-reduced .rs-loader-stroke-s {
+  animation: none;
+}
+
+.rs-loader-reduced .rs-loader-ring-stroke {
+  stroke-dasharray: 76 24;
+  stroke-dashoffset: 0;
+}
+
+.rs-loader-reduced .rs-loader-stroke {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
