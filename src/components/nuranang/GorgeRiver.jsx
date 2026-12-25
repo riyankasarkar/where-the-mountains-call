@@ -43,7 +43,7 @@ const riverFrag = /* glsl */ `
     // Fresnel sky sheen
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     vec3 norm = normalize(vec3((flow - 0.5) * 0.35, 1.0, (ripple - 0.5) * 0.35));
-    float fresnel = pow(1.0 - max(dot(viewDir, norm), 0.0), 3.0);
+    float fresnel = pow(max(1.0 - max(dot(viewDir, norm), 0.0), 0.0001), 3.0);
     col = mix(col, vec3(0.55, 0.68, 0.76), fresnel * 0.62);
 
     // Crisp sunlit whitewater rapids near boulders & outlet

@@ -57,7 +57,7 @@ const fragmentShader = /* glsl */ `
 
     // Restrained Rayleigh / Mie atmospheric solar scatter (no excessive orange wash)
     vec3 sunDir = normalize(uSunDir);
-    float sunCos = max(dot(dir, sunDir), 0.0);
+    float sunCos = max(dot(dir, sunDir), 0.0001);
     float mieGlow = pow(sunCos, 7.0) * 0.22 + pow(sunCos, 52.0) * 0.32;
     float sunDisc = smoothstep(0.9991, 0.9997, sunCos);
 

@@ -24,7 +24,7 @@ const gorgeRayFrag = /* glsl */ `
   varying vec3 vNormalView;
   varying vec3 vViewDir;
   void main() {
-    float edgeFade = pow(abs(dot(vNormalView, vViewDir)), 2.8);
+    float edgeFade = pow(max(abs(dot(vNormalView, vViewDir)), 0.0001), 2.8);
     float vertFade = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.56, vUv.y);
     float alpha = 0.072 * edgeFade * vertFade;
     if (alpha < 0.001) discard;
@@ -71,7 +71,7 @@ const rainbowFrag = /* glsl */ `
       c = mix(c, vec3(0.92, 0.86, 0.28), smoothstep(0.44, 0.66, band));
       c = mix(c, vec3(0.96, 0.58, 0.24), smoothstep(0.66, 0.84, band));
       c = mix(c, vec3(0.88, 0.26, 0.26), smoothstep(0.84, 1.0, band));
-      float env = pow(sin(band * 3.14159), 1.35);
+      float env = pow(max(sin(band * 3.14159), 0.0001), 1.35);
       col += c * env;
       alpha += env * 0.32;
     }
@@ -80,7 +80,7 @@ const rainbowFrag = /* glsl */ `
       vec3 c2 = mix(vec3(0.88, 0.3, 0.28), vec3(0.92, 0.84, 0.34), smoothstep(0.0, 0.35, band2));
       c2 = mix(c2, vec3(0.28, 0.74, 0.56), smoothstep(0.35, 0.68, band2));
       c2 = mix(c2, vec3(0.4, 0.46, 0.86), smoothstep(0.68, 1.0, band2));
-      float env2 = pow(sin(band2 * 3.14159), 1.5);
+      float env2 = pow(max(sin(band2 * 3.14159), 0.0001), 1.5);
       col += c2 * env2 * 0.35;
       alpha += env2 * 0.085;
     }

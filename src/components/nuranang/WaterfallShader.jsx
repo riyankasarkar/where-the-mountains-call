@@ -86,7 +86,7 @@ export const waterfallFragmentShader = /* glsl */ `
 
     // Subtle sunlight forward-scatter shading across vertical width for genuine 3D volume
     float volumeShade = 0.72 + 0.28 * sin(vUv.x * 3.14159);
-    float sunRim = pow(max(dot(normalize(uSunDir), normalize(vec3(vUv.x - 0.5, 0.28, 0.85))), 0.0), 4.0) * 0.08;
+    float sunRim = pow(max(dot(normalize(uSunDir), normalize(vec3(vUv.x - 0.5, 0.28, 0.85))), 0.0001), 4.0) * 0.08;
     vec3 col = mix(deepWater, midWater, smoothstep(0.18, 0.62, turbulence));
     col = mix(col, foamWhite, froth * 0.82) * volumeShade + vec3(0.5, 0.48, 0.42) * sunRim * froth;
 
@@ -146,7 +146,7 @@ export const poolFragmentShader = /* glsl */ `
 
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     vec3 rippleNorm = normalize(vec3((chop - 0.5) * 0.34, 1.0, (fine - 0.5) * 0.34));
-    float fresnel = pow(1.0 - max(dot(viewDir, rippleNorm), 0.0), 3.0);
+    float fresnel = pow(max(1.0 - max(dot(viewDir, rippleNorm), 0.0), 0.0001), 3.0);
 
     vec3 col = mix(deepPool, midPool, chop);
     col = mix(col, vec3(0.28, 0.36, 0.42), fresnel * 0.52);
@@ -157,7 +157,7 @@ export const poolFragmentShader = /* glsl */ `
     col = mix(col, foamWhite, foamMask * 0.8);
 
     vec3 halfVec = normalize(viewDir + normalize(uSunDir));
-    float spec = pow(max(dot(rippleNorm, halfVec), 0.0), 96.0);
+    float spec = pow(max(dot(rippleNorm, halfVec), 0.0001), 96.0);
     col += vec3(0.62, 0.6, 0.55) * spec * 0.6;
 
     float rUv = length(vUv - 0.5) * 2.0;

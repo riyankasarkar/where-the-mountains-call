@@ -78,11 +78,11 @@ const fragmentShader = /* glsl */ `
 
     // Cool sky reflection driven by natural Fresnel curve
     vec3 skyReflect = vec3(0.52, 0.64, 0.72);
-    float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.4);
+    float fresnel = pow(max(1.0 - max(dot(viewDir, normal), 0.0), 0.0001), 3.4);
     vec3 col = mix(waterBase, skyReflect, clamp(fresnel * 0.78 + 0.1, 0.0, 0.85));
 
     // Restrained crisp sunlight glints along wave crests
-    float spec = pow(max(dot(normal, halfVec), 0.0), 110.0);
+    float spec = pow(max(dot(normal, halfVec), 0.0001), 110.0);
     col += vec3(0.98, 0.93, 0.84) * spec * 1.1;
 
     // Subtle organic whitewater eddy streaks along shallow rocky banks and narrow rapids

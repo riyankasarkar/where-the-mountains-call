@@ -1,10 +1,15 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {
+  logWebGL,
+  recordFrameRendered,
+  recordRenderPath,
+} from '../../utils/webglDiagnostics';
 
 const CinematicGradeShader = {
   uniforms: {
@@ -62,40 +67,86 @@ const CinematicGradeShader = {
 };
 
 /**
- * Full-viewport resilient EffectComposer post-processing pipeline.
- * Always syncs render target dimensions and viewport against actual window/canvas size
- * so resizing never clips or leaves a black region.
+ * Passive frame counter used when EffectComposer is disabled so R3F keeps
+ * its automatic direct `gl.render(scene, camera)` loop (`priority = 0`).
  */
-export function CinematicPost({ enabled = true }) {
+function DirectRenderProbe() {
+  const { gl } = useThree();
+  useEffect(() => {
+    recordRenderPath('Direct WebGL (auto-render)');
+  }, []);
+  useFrame(() => {
+    recordFrameRendered(gl);
+  }, 0);
+  return null;
+}
+
+/**
+ * Mounted ONLY when post-processing is enabled and supported.
+ * CRITICAL: In React Three Fiber, ANY mounted `useFrame(..., priority > 0)`
+ * permanently disables R3F's internal auto-render loop even if the callback
+ * returns early. Isolating it here guarantees mobile/fallback devices ALWAYS
+ * keep direct `gl.render(scene, camera)` active!
+ */
+function CinematicPostActive({ onFallback }) {
   const { gl, scene, camera, size } = useThree();
+  const failedRef = useRef(false);
 
-  const { composer, gradePass } = useMemo(() => {
-    if (!enabled) return { composer: null, gradePass: null };
+  const { composer, gradePass, failed } = useMemo(() => {
+    try {
+      const ctx = gl.getContext();
+      if (!ctx || ctx.isContextLost?.()) {
+        return { composer: null, gradePass: null, failed: true };
+      }
 
-    const comp = new EffectComposer(gl);
-    comp.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.85));
-    comp.setSize(size.width, size.height);
+      const w = Math.max(1, size.width);
+      const h = Math.max(1, size.height);
+      const dpr = gl.getPixelRatio();
 
-    comp.addPass(new RenderPass(scene, camera));
+      const comp = new EffectComposer(gl);
+      comp.setPixelRatio(dpr);
+      comp.setSize(w, h);
 
-    const gPass = new ShaderPass(CinematicGradeShader);
-    gPass.uniforms.uResolution.value.set(size.width, size.height);
-    comp.addPass(gPass);
+      comp.addPass(new RenderPass(scene, camera));
 
-    comp.addPass(new OutputPass());
+      const gPass = new ShaderPass(CinematicGradeShader);
+      gPass.uniforms.uResolution.value.set(w * dpr, h * dpr);
+      comp.addPass(gPass);
 
-    return { composer: comp, gradePass: gPass };
-  }, [enabled, gl, scene, camera]); // eslint-disable-line react-hooks/exhaustive-deps
+      comp.addPass(new OutputPass());
+
+      recordRenderPath('EffectComposer');
+      return { composer: comp, gradePass: gPass, failed: false };
+    } catch (err) {
+      logWebGL('error', `EffectComposer init failed, falling back: ${err?.message || err}`);
+      return { composer: null, gradePass: null, failed: true };
+    }
+  }, [gl, scene, camera]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (failed) {
+      onFallback();
+    }
+  }, [failed, onFallback]);
 
   useEffect(() => {
     if (!composer || !gradePass) return;
-    const dpr = gl.getPixelRatio();
-    gl.setSize(size.width, size.height, false);
-    gl.setViewport(0, 0, size.width, size.height);
-    composer.setPixelRatio(dpr);
-    composer.setSize(size.width, size.height);
-    gradePass.uniforms.uResolution.value.set(size.width * dpr, size.height * dpr);
-  }, [composer, gradePass, gl, size.width, size.height]);
+    if (size.width <= 0 || size.height <= 0) return;
+    try {
+      const dpr = gl.getPixelRatio();
+      gl.setSize(size.width, size.height, false);
+      gl.setViewport(0, 0, size.width, size.height);
+      composer.setPixelRatio(dpr);
+      composer.setSize(size.width, size.height);
+      gradePass.uniforms.uResolution.value.set(size.width * dpr, size.height * dpr);
+    } catch (err) {
+      logWebGL('error', `EffectComposer resize failed: ${err?.message || err}`);
+      if (!failedRef.current) {
+        failedRef.current = true;
+        onFallback();
+      }
+    }
+  }, [composer, gradePass, gl, size.width, size.height, onFallback]);
 
   useEffect(() => {
     return () => {
@@ -107,10 +158,33 @@ export function CinematicPost({ enabled = true }) {
   }, [composer]);
 
   useFrame((state) => {
-    if (!enabled || !composer || !gradePass) return;
-    gradePass.uniforms.uTime.value = state.clock.elapsedTime;
-    composer.render();
+    if (!composer || !gradePass || failedRef.current) return;
+    try {
+      gradePass.uniforms.uTime.value = state.clock.elapsedTime;
+      composer.render();
+      recordFrameRendered(gl);
+    } catch (err) {
+      failedRef.current = true;
+      logWebGL('error', `EffectComposer render failed, falling back: ${err?.message || err}`);
+      onFallback();
+    }
   }, 1);
 
   return null;
+}
+
+/**
+ * Full-viewport resilient post-processing pipeline.
+ * When `enabled` is false (or initialization fails), `CinematicPostActive` is
+ * NOT mounted — ensuring R3F's native `gl.render(scene, camera)` runs every frame.
+ */
+export function CinematicPost({ enabled = true }) {
+  const [fallbackToDirect, setFallbackToDirect] = useState(false);
+  const handleFallback = useMemo(() => () => setFallbackToDirect(true), []);
+
+  if (!enabled || fallbackToDirect) {
+    return <DirectRenderProbe />;
+  }
+
+  return <CinematicPostActive onFallback={handleFallback} />;
 }

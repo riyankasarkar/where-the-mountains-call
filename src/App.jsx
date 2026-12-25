@@ -7,8 +7,17 @@ import { UnifiedHimalayanJourney } from './world/UnifiedHimalayanJourney';
 import { ScrollOverlay } from './components/ui/ScrollOverlay';
 import { LoadingCurtain } from './components/ui/LoadingCurtain';
 import { WebGLFallback } from './components/ui/WebGLFallback';
+import { WebGLDebugOverlay } from './components/ui/WebGLDebugOverlay';
 import { useAmbientAudio } from './hooks/useAmbientAudio';
 import { getPerformanceProfile, isWebGLAvailable } from './utils/webgl';
+import {
+  isWebGLDebugEnabled,
+  logWebGL,
+  recordContextLost,
+  recordContextRestored,
+  recordRendererInfo,
+  recordTextureError,
+} from './utils/webglDiagnostics';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -19,6 +28,7 @@ class SceneErrorBoundary extends Component {
   }
 
   static getDerivedStateFromError(error) {
+    logWebGL('error', `SceneErrorBoundary: ${error?.message || error}`);
     return { hasError: true, message: error?.message || 'Unable to initialize the 3D scene.' };
   }
 
@@ -41,15 +51,21 @@ export default function App() {
   const scrollTrackRef = useRef(null);
   const progressRef = useRef(0);
   const lastUiRef = useRef(-1);
+  const cleanupCanvasListenersRef = useRef(null);
 
   const audio = useAmbientAudio(progressRef);
   const profile = useMemo(() => getPerformanceProfile(), []);
+
+  useEffect(() => () => {
+    cleanupCanvasListenersRef.current?.();
+  }, []);
 
   // Honest phased loading indicator tied directly to real initialization stages
   useEffect(() => {
     if (!webglSupported) return undefined;
     const prevOnProgress = THREE.DefaultLoadingManager.onProgress;
     const prevOnLoad = THREE.DefaultLoadingManager.onLoad;
+    const prevOnError = THREE.DefaultLoadingManager.onError;
 
     THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) => {
       if (total > 0) {
@@ -59,12 +75,17 @@ export default function App() {
     THREE.DefaultLoadingManager.onLoad = () => {
       setLoadProgress((prev) => Math.max(prev, 92));
     };
+    THREE.DefaultLoadingManager.onError = (url) => {
+      recordTextureError(url);
+      prevOnError?.(url);
+    };
 
     const t1 = window.setTimeout(() => setLoadProgress((p) => Math.max(p, 42)), 180);
     return () => {
       window.clearTimeout(t1);
       THREE.DefaultLoadingManager.onProgress = prevOnProgress;
       THREE.DefaultLoadingManager.onLoad = prevOnLoad;
+      THREE.DefaultLoadingManager.onError = prevOnError;
     };
   }, [webglSupported]);
 
@@ -125,15 +146,31 @@ export default function App() {
   }, []);
 
   const handleCanvasCreated = useCallback(({ gl, size }) => {
-    gl.setSize(size.width, size.height, false);
+    if (size.width > 0 && size.height > 0) {
+      gl.setSize(size.width, size.height, false);
+    }
+    if (isWebGLDebugEnabled()) {
+      gl.debug.checkShaderErrors = true;
+    }
+    recordRendererInfo(gl);
+
     const canvas = gl.domElement;
     const onLost = (event) => {
       event.preventDefault();
+      recordContextLost();
       setContextLost(true);
     };
-    const onRestored = () => setContextLost(false);
+    const onRestored = () => {
+      recordContextRestored();
+      setContextLost(false);
+    };
+    cleanupCanvasListenersRef.current?.();
     canvas.addEventListener('webglcontextlost', onLost, false);
     canvas.addEventListener('webglcontextrestored', onRestored, false);
+    cleanupCanvasListenersRef.current = () => {
+      canvas.removeEventListener('webglcontextlost', onLost, false);
+      canvas.removeEventListener('webglcontextrestored', onRestored, false);
+    };
 
     setLoadProgress(78);
     // Dismiss cinematic loader only after initial WebGL frames compile & paint
@@ -164,7 +201,7 @@ export default function App() {
         <SceneErrorBoundary>
           <Canvas
             style={{ width: '100%', height: '100%', display: 'block' }}
-            shadows="soft"
+            shadows={profile.isMobile ? 'percentage' : 'soft'}
             dpr={profile.dpr}
             camera={{
               fov: 50,
@@ -173,8 +210,8 @@ export default function App() {
               position: [82, 152, 375],
             }}
             gl={{
-              antialias: true,
-              powerPreference: 'high-performance',
+              antialias: !profile.isMobile,
+              powerPreference: profile.isMobile ? 'default' : 'high-performance',
               toneMapping: THREE.ACESFilmicToneMapping,
               toneMappingExposure: 1.04,
               outputColorSpace: THREE.SRGBColorSpace,
@@ -217,6 +254,7 @@ export default function App() {
       />
 
       <LoadingCurtain visible={!sceneReady} progress={loadProgress} />
+      <WebGLDebugOverlay />
     </>
   );
 }

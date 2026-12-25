@@ -56,7 +56,7 @@ const lakeFrag = /* glsl */ `
     vec3 norm = normalize(vec3((r1 - 0.5) * 0.12 + (r2 - 0.5) * 0.06, 1.0, (r2 - 0.5) * 0.12 - (r1 - 0.5) * 0.06));
 
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float fresnel = pow(1.0 - max(dot(viewDir, norm), 0.0), 3.2);
+    float fresnel = pow(max(1.0 - max(dot(viewDir, norm), 0.0), 0.0001), 3.2);
 
     // Deep dark cold alpine teal-indigo water (clear liquid depth, zero whiteout!)
     vec3 abyssWater = vec3(0.02, 0.068, 0.105);
@@ -74,7 +74,7 @@ const lakeFrag = /* glsl */ `
 
     // Restrained crisp wind-ripple highlights
     vec3 halfVec = normalize(viewDir + normalize(uSunDir));
-    float spec = pow(max(dot(norm, halfVec), 0.0), 150.0);
+    float spec = pow(max(dot(norm, halfVec), 0.0001), 150.0);
     col += vec3(0.76, 0.82, 0.86) * spec * 0.62;
 
     // Dark wet shore shadow edge

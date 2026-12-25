@@ -24,7 +24,7 @@ const shaftFrag = /* glsl */ `
   varying vec3 vNormalView;
   varying vec3 vViewDir;
   void main() {
-    float edgeFade = pow(abs(dot(vNormalView, vViewDir)), 2.6);
+    float edgeFade = pow(max(abs(dot(vNormalView, vViewDir)), 0.0001), 2.6);
     float vertFade = smoothstep(0.0, 0.34, vUv.y) * smoothstep(1.0, 0.58, vUv.y);
     float alpha = uOpacity * edgeFade * vertFade;
     if (alpha < 0.001) discard;
